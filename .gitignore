@@ -1,0 +1,38 @@
+# dependencies
+node_modules
+
+# builds
+.next
+out
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# environment and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+bun-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# test artifacts and screenshots
+.verify/
+screenshots/
+coverage/
+
+# tool state
+.freebuff/
+.cloud-attachments/
+
+# uploads are runtime data, not source
+public/uploads/*
+!public/uploads/.gitkeep

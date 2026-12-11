@@ -1,0 +1,431 @@
+// Dr. Amal Al-Amir Dental Clinic — PostgreSQL (Neon compatible)
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  RECEPTIONIST
+  DENTIST
+  ACCOUNTANT
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum InvoiceStatus {
+  DRAFT
+  UNPAID
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum PlanStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum LabStatus {
+  SENT
+  IN_PROGRESS
+  RECEIVED
+  DELAYED
+}
+
+enum ToothCondition {
+  HEALTHY
+  CARIES
+  FILLING
+  CROWN
+  ROOT_CANAL
+  IMPLANT
+  EXTRACTION
+  MISSING
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SENDING
+  COMPLETED
+}
+
+enum MessageMode {
+  CLOUD
+  WAME
+}
+
+enum OrthoCaseStatus {
+  CONSULTATION
+  ACTIVE
+  RETENTION
+  COMPLETED
+}
+
+enum OrthoAppliance {
+  METAL
+  CERAMIC
+  ALIGNERS
+  EXPANDER
+  RETAINER
+  NONE
+}
+
+enum OrthoVisitAction {
+  WIRE_CHANGE
+  BRACKET_REBOND
+  ALIGNER_TRAY
+  RETAINER_CHECK
+  OTHER
+}
+
+enum OrthoPhotoPhase {
+  BEFORE
+  IN_PROGRESS
+  AFTER
+}
+
+enum OrthoPhotoKind {
+  PANORAMIC
+  CEPHALOMETRIC
+  INTRAORAL
+  PHOTO
+}
+
+model User {
+  id              String       @id
+  name            String
+  email           String       @unique
+  passwordHash    String
+  role            Role
+  phone           String?
+  preferredLocale String       @default("ar")
+  active          Boolean      @default(true)
+  appointments    Appointment[] @relation("DentistAppointments")
+  notes           ClinicalNote[]
+  createdAt       DateTime     @default(now())
+}
+
+model Patient {
+  id              String          @id
+  fileNo          String          @unique
+  name            String
+  phone           String
+  email           String?
+  gender          String?
+  dob             String?
+  nationality     String?
+  address         String?
+  notes           String?
+  allergies       String[]        @default([])
+  medicalFlags    String[]        @default([])
+  unsubscribed    Boolean         @default(false)
+  preferredLocale String          @default("ar")
+  treatmentCategory String?
+  source          String?
+  recordNo        String?
+  lastVisit       DateTime?
+  createdAt       DateTime        @default(now())
+  appointments    Appointment[]
+  invoices        Invoice[]
+  plans           TreatmentPlan[]
+  teeth           ToothRecord[]
+  clinicalNotes   ClinicalNote[]
+  attachments     Attachment[]
+  messages        WhatsAppMessage[]
+  labOrders       LabOrder[]
+  orthoCase       OrthoCase?
+
+  @@index([name, phone])
+  @@index([phone])
+  @@index([name])
+}
+
+model Service {
+  id       String @id
+  code     String @unique
+  nameAr   String
+  nameEn   String
+  category String
+  price    Int
+  vatRate  Int    @default(15)
+  active   Boolean @default(true)
+}
+
+model Appointment {
+  id        String            @id
+  patientId String
+  patient   Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId String?
+  dentist   User?             @relation("DentistAppointments", fields: [dentistId], references: [id])
+  chair     Int               @default(1)
+  start     DateTime
+  end       DateTime
+  status    AppointmentStatus @default(SCHEDULED)
+  reasonAr  String?
+  reasonEn  String?
+  notes     String?
+  createdAt DateTime          @default(now())
+
+  @@index([start])
+  @@index([patientId])
+}
+
+model TreatmentPlan {
+  id        String     @id
+  patientId String
+  patient   Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  titleAr   String
+  titleEn   String
+  status    PlanStatus @default(ACTIVE)
+  total     Int        @default(0)
+  discount  Int        @default(0)
+  items     Json       @default("[]")
+  phases    Json       @default("[]")
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Invoice {
+  id               String         @id
+  number           String         @unique
+  patientId        String
+  patient          Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  date             DateTime       @default(now())
+  status           InvoiceStatus  @default(UNPAID)
+  items            Json           @default("[]")
+  subtotal         Int            @default(0)
+  discount         Int            @default(0)
+  insuranceCovered Int            @default(0)
+  vat              Int            @default(0)
+  total            Int            @default(0)
+  paid             Int            @default(0)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  payments         Payment[]
+
+  @@index([patientId])
+}
+
+model Payment {
+  id        String   @id
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Int
+  method    String   @default("CASH")
+  reference String?
+  date      DateTime @default(now())
+}
+
+model ToothRecord {
+  id        String         @id
+  patientId String
+  patient   Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  toothNo   Int
+  condition ToothCondition @default(HEALTHY)
+  notes     String?
+  updatedAt DateTime       @updatedAt
+
+  @@unique([patientId, toothNo])
+}
+
+model ClinicalNote {
+  id        String   @id
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id])
+  toothNo   Int?
+  note      String
+  createdAt DateTime @default(now())
+
+  @@index([patientId])
+}
+
+model Attachment {
+  id        String   @id
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  name      String
+  type      String
+  url       String
+  createdAt DateTime @default(now())
+}
+
+model WhatsAppTemplate {
+  id       String @id
+  key      String @unique
+  category String
+  nameAr   String
+  nameEn   String
+  bodyAr   String
+  bodyEn   String
+  active   Boolean @default(true)
+}
+
+model WhatsAppCampaign {
+  id              String         @id
+  name            String
+  channel         MessageMode    @default(WAME)
+  audience        String         @default("ALL")
+  filterValue     String?
+  templateKey     String?
+  bodyAr          String
+  bodyEn          String
+  status          CampaignStatus @default(DRAFT)
+  totalRecipients Int            @default(0)
+  sentCount       Int            @default(0)
+  failedCount     Int            @default(0)
+  createdAt       DateTime       @default(now())
+  messages        WhatsAppMessage[]
+}
+
+model WhatsAppMessage {
+  id                String            @id
+  campaignId        String?
+  campaign          WhatsAppCampaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  patientId         String?
+  patient           Patient?          @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  patientName       String
+  phone             String
+  body              String
+  status            MessageStatus     @default(QUEUED)
+  mode              MessageMode       @default(WAME)
+  providerMessageId String?
+  error             String?
+  sentAt            DateTime?
+  createdAt         DateTime          @default(now())
+
+  @@index([campaignId])
+  @@index([status])
+}
+
+model InventoryItem {
+  id          String   @id
+  nameAr      String
+  nameEn      String
+  sku         String   @unique
+  category    String
+  quantity    Int      @default(0)
+  minQuantity Int      @default(10)
+  unit        String   @default("pcs")
+  cost        Int      @default(0)
+  supplier    String?
+  updatedAt   DateTime @updatedAt
+}
+
+model LabOrder {
+  id        String    @id
+  patientId String
+  patient   Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  labName   String
+  typeAr    String
+  typeEn    String
+  toothNo   Int?
+  sentDate  DateTime  @default(now())
+  dueDate   DateTime
+  status    LabStatus @default(SENT)
+  cost      Int       @default(0)
+  notes     String?
+}
+
+model OrthoCase {
+  id                String           @id
+  patientId         String           @unique
+  patient           Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  status            OrthoCaseStatus  @default(CONSULTATION)
+  appliance         OrthoAppliance   @default(METAL)
+  totalFee          Int              @default(0)
+  downPayment       Int              @default(0)
+  installmentCount  Int              @default(0)
+  installmentAmount Int              @default(0)
+  installmentsPaid  Int              @default(0)
+  alignerTray       Int?
+  alignerTotal      Int?
+  nextAdjustment    DateTime?
+  startedAt         DateTime?
+  notes             String?
+  visits            OrthoVisit[]
+  photos            OrthoPhoto[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([status])
+  @@index([nextAdjustment])
+}
+
+model OrthoVisit {
+  id           String           @id
+  caseId       String
+  orthoCase    OrthoCase        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  action       OrthoVisitAction @default(OTHER)
+  detail       String?
+  trayNumber   Int?
+  totalTrays   Int?
+  intervalWeeks Int?
+  notes        String?
+  authorName   String?
+  visitDate    DateTime         @default(now())
+  createdAt    DateTime         @default(now())
+
+  @@index([caseId])
+}
+
+model OrthoPhoto {
+  id        String          @id
+  caseId    String
+  orthoCase OrthoCase       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  phase     OrthoPhotoPhase
+  kind      OrthoPhotoKind
+  name      String
+  url       String
+  createdAt DateTime        @default(now())
+
+  @@index([caseId])
+}
+
+model ClinicSettings {
+  id                String @id @default("default")
+  clinicNameAr      String @default("عيادة الدكتورة أمل الأمير لطب الأسنان")
+  clinicNameEn      String @default("Dr. Amal Al-Amir Dental Clinic")
+  specialtyAr       String @default("تقويم الأسنان")
+  specialtyEn       String @default("Orthodontics")
+  phone             String @default("+966500000000")
+  addressAr         String @default("الرياض، المملكة العربية السعودية")
+  addressEn         String @default("Riyadh, Saudi Arabia")
+  vatNumber         String @default("300000000000003")
+  vatRate           Int    @default(15)
+  currency          String @default("SAR")
+  provider          String @default("demo")
+  waToken           String @default("")
+  waPhoneId         String @default("")
+  twilioSid         String @default("")
+  twilioToken       String @default("")
+  ultramsgInstance  String @default("")
+  ultramsgToken     String @default("")
+  rateLimitSeconds  Int    @default(8)
+  reminderHours     Int    @default(24)
+}
