@@ -36,3 +36,6 @@ coverage/
 # uploads are runtime data, not source
 public/uploads/*
 !public/uploads/.gitkeep
+
+.vercel
+.env*
