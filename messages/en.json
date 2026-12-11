@@ -103,7 +103,9 @@
     "inventory": "Inventory & Lab",
     "settings": "Settings",
     "clinic": "Clinic",
-    "management": "Management"
+    "management": "Management",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "auth": {
     "welcome": "Welcome back",

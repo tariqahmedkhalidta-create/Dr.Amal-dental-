@@ -1,8 +1,10 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, ChevronDown, LayoutDashboard, LogOut, Menu, MessageCircle, Package, ReceiptText, Search, Settings, Users } from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, LayoutDashboard, LogOut, Menu, MessageCircle, Package, ReceiptText, Search, Settings, Users, X } from "lucide-react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Logo } from "@/components/brand";
 import { useI18n } from "@/components/providers";
@@ -37,35 +39,113 @@ export function Header({
   const total = notifications.lowStock + notifications.labDue + notifications.unpaid;
   const allowed = nav.filter((item) => item.roles.includes(user.role as Role));
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => setMounted(true), []);
+
+  // Close on any route change.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  // Close on Escape, and lock page scroll while the drawer is open.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    closeButtonRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
+  // Close when the viewport grows to desktop width.
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const onChange = () => {
+      if (media.matches) setMenuOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white/85 backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 md:px-6">
-        <details className="relative md:hidden">
-          <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-white text-slate-600 [&::-webkit-details-marker]:hidden">
-            <Menu className="size-5" />
-          </summary>
-          <div className="absolute start-0 top-11 w-64 rounded-xl border border-border bg-white p-2 shadow-xl">
-            <div className="flex items-center gap-2 px-2 py-2">
-              <Logo size="sm" />
-              <span className="text-sm font-bold">{t("common.shortName")}</span>
-            </div>
-            {allowed.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium",
-                    pathname.startsWith(item.href) ? "bg-teal-50 text-teal-800" : "text-slate-600",
-                  )}
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label={t("nav.openMenu")}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav-drawer"
+          className="flex size-9 items-center justify-center rounded-lg border border-border bg-white text-slate-600 md:hidden"
+        >
+          <Menu className="size-5" />
+        </button>
+
+        {menuOpen && mounted
+          ? createPortal(
+              <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={t("nav.openMenu")}>
+            <button
+              type="button"
+              aria-label={t("nav.closeMenu")}
+              onClick={closeMenu}
+              className="absolute inset-0 h-full w-full cursor-default bg-slate-900/40 backdrop-blur-[2px]"
+            />
+            <div
+              id="mobile-nav-drawer"
+              className="absolute inset-y-0 start-0 flex h-full w-[82%] max-w-xs flex-col border-e border-border bg-white shadow-2xl"
+            >
+              <div className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-4">
+                <Logo size="sm" />
+                <span className="min-w-0 flex-1 truncate text-sm font-bold">{t("common.shortName")}</span>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  onClick={closeMenu}
+                  aria-label={t("nav.closeMenu")}
+                  className="flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-muted"
                 >
-                  <Icon className="size-4" /> {t(item.key)}
-                </Link>
-              );
-            })}
-          </div>
-        </details>
+                  <X className="size-4.5" />
+                </button>
+              </div>
+              <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+                {allowed.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeMenu}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold",
+                        active ? "bg-teal-50 text-teal-800" : "text-slate-600 hover:bg-muted",
+                      )}
+                    >
+                      <Icon className="size-4.5" /> {t(item.key)}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="shrink-0 border-t border-border px-4 py-3">
+                <p className="truncate text-xs font-bold text-slate-800">{user.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
+              </div>
+            </div>
+          </div>,
+              document.body,
+            )
+          : null}
 
         <div className="flex items-center gap-2 md:hidden">
           <Logo size="sm" />

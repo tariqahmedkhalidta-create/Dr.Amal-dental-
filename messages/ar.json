@@ -103,7 +103,9 @@
     "inventory": "المخزون والمختبر",
     "settings": "الإعدادات",
     "clinic": "العيادة",
-    "management": "الإدارة"
+    "management": "الإدارة",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة"
   },
   "auth": {
     "welcome": "أهلاً بعودتك",
