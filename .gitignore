@@ -37,5 +37,9 @@ coverage/
 public/uploads/*
 !public/uploads/.gitkeep
 
+# patient contact exports stay out of the repo
+contacts.csv
+*.xlsx
+
 .vercel
 .env*
